@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>การรับวัคซีนในเด็ก</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ใจดี ชัด อ่านง่ายเหมือนใบแนะนำที่พยาบาลยื่นให้พ่อแม่
+   IDEA: หน้าเดียวจากสมุดสีชมพู สแกน QR แล้วอ่านบนมือถือได้ทันที
+   PICTURE: ปุ่มอายุขนาดใหญ่ กดแล้วเห็นวัคซีนของช่วงนั้นเป็นการ์ดเรียงลงมา
+   COLOUR and TYPE: พื้นขาว ตัวอักษรเข้ม ชมพูเฉพาะหัวข้อและปุ่ม แดงเฉพาะอาการอันตราย; Sarabun ตัวใหญ่ 19–20px
+   LAYOUT: คอลัมน์เดียวกว้างไม่เกิน 760px อ่านจากบนลงล่าง */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16110f);--ink:light-dark(#1d1a1b,#f5f1f2);--mute:light-dark(#5a5254,#c7bfc1);
+--pink:light-dark(#d6336c,#ff8fb3);--pinkS:light-dark(#fdeef3,#2c1c22);
+--card:light-dark(#ffffff,#1f1a1b);--line:light-dark(#e9dde1,#3a3033);
+--red:light-dark(#b3141f,#ff8a8f);--redS:light-dark(#fff0f1,#341517);--ok:light-dark(#0b7a6e,#5fd4c4);--okS:light-dark(#eaf7f5,#132a27)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.75 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+@media(min-width:700px){body{font-size:20px}}
+main{max-width:760px;margin:0 auto;padding:0 20px 40px;width:100%}
+h1,h2,h3{line-height:1.3;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,7vw,44px);font-weight:700}
+h2{font-size:clamp(27px,5.5vw,34px);font-weight:700;color:var(--pink);margin-bottom:14px}
+h3{font-size:24px;font-weight:700}
+p{margin:0 0 14px}
+section{padding:36px 0;border-top:1px solid var(--line)}
+header{padding:36px 0 28px}
+header p{font-size:1.08em;color:var(--mute);margin-top:12px}
+.jump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:22px}
+.jump a{display:flex;align-items:center;min-height:56px;padding:10px 16px;border-radius:14px;background:var(--pinkS);color:var(--ink);text-decoration:none;font-weight:600}
+.jump a.r{background:var(--redS);color:var(--red)}
+.ages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:560px){.ages{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ages button{min-height:64px;padding:8px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:19px;font-weight:700;line-height:1.25;cursor:pointer}
+.ages button small{display:block;font-weight:400;font-size:15px;color:var(--mute)}
+.ages button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}
+.ages button[aria-pressed=true] small{color:#fff}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--ok);outline-offset:3px}
+.now{margin:26px 0 12px;font-size:22px;font-weight:700}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:0 -20px;padding-inline:20px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:48px;padding:6px 16px;border-radius:99px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:17px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chips button[aria-selected=true]{background:var(--pink);border-color:var(--pink);color:#fff}
+.carbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 10px}
+.nav{width:56px;height:56px;flex:none;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:34px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
+.nav:disabled{opacity:.35;cursor:default}
+.count{margin:0;text-align:center;font-weight:700;font-size:18px;color:var(--mute)}
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;gap:16px;scrollbar-width:none;align-items:flex-start;border-radius:22px}
+.car::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;background:var(--pinkS);border-radius:22px;padding:20px}
+.slide>h3{font-size:clamp(28px,6vw,36px);color:var(--pink);margin-bottom:4px}
+.slide .sub{color:var(--mute);margin-bottom:14px}
+.slide .card{margin-bottom:12px}.slide .card:last-child{margin-bottom:0}
+.slide .extra{background:var(--card)}
+.new{display:inline-block;font-size:14px;font-weight:700;background:var(--ok);color:#fff;border-radius:99px;padding:2px 10px;vertical-align:middle;margin-left:6px}
+.dots{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:14px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--pink);width:22px;border-radius:99px}
+.extra{background:var(--pinkS);border-radius:14px;padding:12px 16px;margin-bottom:14px}
+.card{border:2px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;background:var(--card)}
+.card .for{color:var(--mute);margin:4px 0 14px}
+.card .k{font-weight:700;margin:0 0 4px}
+.card ul{margin:0 0 14px;padding-left:1.2em}.card li{margin:4px 0}
+.alert{background:var(--redS);border-radius:14px;padding:14px 16px}
+.alert .k{color:var(--red)}
+.alert p{margin:0}
+.note{color:var(--mute);font-size:.9em}
+label{display:block;font-weight:700;margin:0 0 8px}
+select{width:100%;min-height:58px;font-family:inherit;font-size:19px;padding:8px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.days button{min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:18px;font-weight:600;cursor:pointer}
+.days button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.result{border-radius:18px;padding:20px;background:var(--okS)}
+.result.bad{background:var(--redS)}
+.result .big{font-size:24px;font-weight:700;color:var(--ok);margin-bottom:6px}
+.result.bad .big{color:var(--red)}
+ol.care{padding:0;margin:0;list-style:none;counter-reset:c}
+ol.care li{counter-increment:c;position:relative;padding:0 0 18px 56px}
+ol.care li::before{content:counter(c);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:50%;background:var(--pink);color:#fff;font-weight:700;display:grid;place-items:center}
+ol.care b{display:block}
+#danger{background:var(--redS);border-radius:22px;padding:28px 22px;margin:36px 0 0;border:0}
+#danger h2{color:var(--red)}
+#danger ul{margin:0;padding-left:1.2em}#danger li{margin:0 0 12px}
+.call{display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;margin-top:20px;border-radius:16px;background:var(--red);color:#fff;font-size:26px;font-weight:700;text-decoration:none}
+.call span{font-size:18px;font-weight:600}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;min-height:56px;display:flex;align-items:center;padding:10px 0}
+details p{padding-bottom:6px}
+.share{text-align:center}
+#qr{display:inline-grid;place-items:center;background:#fff;padding:16px;border-radius:18px;border:2px solid var(--line);min-width:252px;min-height:252px}
+#qr img,#qr canvas{width:220px;height:220px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 24px;margin-top:16px;border-radius:14px;border:0;background:var(--pink);color:#fff;font-family:inherit;font-size:19px;font-weight:700;cursor:pointer}
+.url{word-break:break-all;color:var(--mute);font-size:16px;margin-top:10px}
+
+a{color:var(--pink)}
+
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.ovwrap{border:2px solid var(--line);border-radius:18px;overflow:hidden}
+.ov{width:100%;border-collapse:collapse;font-size:17px}
+.ov thead th{background:var(--pink);color:#fff;text-align:start;padding:12px 14px;font-weight:700}
+.ov tbody tr{border-top:1px solid var(--line);cursor:pointer}
+.ov tbody tr:nth-child(even){background:var(--pinkS)}
+.ov tbody tr:hover{background:color-mix(in srgb,var(--pink) 12%,var(--bg))}
+.ov tbody th{text-align:start;padding:12px 14px;vertical-align:top;color:var(--pink);font-weight:700;white-space:nowrap;width:1%}
+.ov tbody th small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.ov td{padding:10px 8px 10px 0;vertical-align:top}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 10px;font-size:15px;line-height:1.4}
+.pill b{display:block;font-size:15px;color:var(--ink)}
+.pill.pn{border-color:var(--ok);background:var(--okS)}
+.pill em{font-style:normal;font-size:12px;font-weight:700;background:var(--ok);color:#fff;border-radius:99px;padding:1px 7px}
+.gocell{width:1%;padding-right:10px!important}
+.ovgo{min-height:44px;min-width:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--pink);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:480px){.ov tbody th{padding:10px;font-size:16px}.pill{font-size:14px}.gocell{display:none}.ov thead th:last-child{display:none}}
+
+/* late */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--pinkS);padding:6px;border-radius:16px;margin-top:8px}
+.tabs button{min-height:52px;border:0;border-radius:12px;background:transparent;color:var(--ink);font-family:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--pink);box-shadow:0 2px 8px -4px #0003}
+.tl{list-style:none;margin:16px 0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:21px;top:10px;bottom:10px;width:3px;background:var(--line);border-radius:3px}
+.tl li{position:relative;padding:0 0 16px 60px}
+.tl .n{position:absolute;left:0;top:4px;width:45px;height:45px;border-radius:50%;background:var(--pink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:19px;box-shadow:0 0 0 5px var(--bg)}
+.tl .box{border:2px solid var(--line);border-radius:18px;padding:14px 16px;background:var(--card)}
+.tl .when{font-weight:700;font-size:20px}.tl .when small{display:block;font-weight:400;font-size:15px;color:var(--mute)}
+.tl .pills{margin:10px 0 0}
+.tl .tip{margin:10px 0 0;font-size:16px;color:var(--mute)}
+/* map */
+.mtools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:46px;padding:4px 14px;border-radius:99px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+#mq{flex:1 1 200px;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;font-size:17px;padding:6px 14px}
+.mframe{position:relative;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--pinkS);border:2px solid var(--line)}
+.lmap{height:520px;max-height:70vh;width:100%;background:#1d2628;z-index:0}
+.mbtns{position:absolute;top:12px;right:12px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.mb{display:flex;align-items:center;gap:6px;min-height:46px;padding:0 14px;border-radius:14px;border:0;background:var(--card);color:var(--ink);font-family:inherit;font-size:16px;font-weight:700;box-shadow:0 6px 18px -8px #0006;cursor:pointer}
+.mb svg{width:22px;height:22px}
+.mb[aria-pressed=true]{background:var(--pink);color:#fff}
+.mmsg{position:absolute;left:12px;top:12px;right:150px;z-index:500;margin:0;background:var(--card);border-radius:12px;padding:8px 12px;font-size:15px;box-shadow:0 6px 18px -8px #0006}
+.mmsg:empty{display:none}
+.retry{min-height:40px;margin:0 4px;padding:0 14px;border-radius:10px;border:0;background:var(--pink);color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.fbar{display:flex;align-items:center;gap:6px;padding:10px 8px}
+.fbar .nav{width:44px;height:44px;font-size:28px}
+.fcar{flex:1;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:2px}
+.fcar::-webkit-scrollbar{display:none}
+.fc{flex:0 0 min(86%,330px);scroll-snap-align:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px;cursor:pointer;transition:border-color .3s,transform .3s}
+.fc.on{border-color:var(--pink);transform:translateY(-2px)}
+.fc h4{margin:4px 0 2px;font-size:18px;line-height:1.35}
+.fc .ty{display:inline-block;font-size:13px;font-weight:700;border-radius:99px;padding:1px 9px;background:var(--okS);color:var(--ok)}
+.fc .ty.h{background:var(--pinkS);color:var(--pink)}
+.fc .ad{font-size:14px;color:var(--mute);margin:0}
+.fc .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.fc .acts a{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;background:var(--pinkS);color:var(--pink);font-weight:700;font-size:15px;text-decoration:none}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+.dgrid a{display:flex;align-items:center;min-height:48px;padding:6px 12px;border-radius:12px;background:var(--card);border:2px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:16px}
+.mframe.full{position:fixed;inset:0;z-index:80;border-radius:0;border:0}
+.mframe.full .lmap{height:auto;flex:1}
+.mframe.full .fbar{background:var(--bg);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+body.mfull{overflow:hidden}
+.nomap .mbtns,.nomap .mmsg{position:static;margin:10px 10px 0}.nomap .mbtns{flex-direction:row}.nomap .lmap,.nomap #layBtn,.nomap #fsBtn{display:none}
+.pin{width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0006;transition:transform .3s}
+.pin.h{background:#d6336c}.pin.p{background:#0b7a6e}
+.pin.on{transform:scale(1.6);box-shadow:0 0 0 6px #d6336c55,0 2px 6px #0006}
+.me{width:16px;height:16px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 6px #2563eb44}
+/* hyperframe reveal: fade in, fade out */
+html.js .mframe{opacity:0;clip-path:inset(6% 5% 6% 5% round 40px);transform:scale(.97);transition:opacity .7s ease,clip-path .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
+html.js .mframe.vis{opacity:1;clip-path:inset(0 round 22px);transform:none}
+html.js .mframe.full{opacity:1;clip-path:inset(0 round 0);transform:none;animation:hf .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes hf{from{clip-path:inset(12% 10% round 30px);opacity:.6}to{clip-path:inset(0 round 0);opacity:1}}
+@media(prefers-reduced-motion:reduce){html.js .mframe{opacity:1;clip-path:none;transform:none;transition:none}html.js .mframe.full{animation:none}.fcar{scroll-behavior:auto}}
+
+/* prominent catch-up */
+.cta{display:flex;align-items:center;gap:14px;margin-top:22px;padding:16px 18px;border-radius:20px;background:var(--pink);color:#fff;text-decoration:none;box-shadow:0 14px 30px -18px #d6336c}
+.cta b{display:block;font-size:1.08em;margin-bottom:2px}
+.cta span{font-size:17px;line-height:1.5}
+.ctai{flex:none;width:48px;height:48px;border-radius:14px;background:#ffffff2e;display:grid;place-items:center}.ctai svg{width:28px;height:28px}
+.ctago{margin-left:auto;font-size:34px;line-height:1;flex:none}
+section.hot{background:var(--pinkS);border:0;border-radius:26px;padding:28px clamp(16px,3vw,32px);margin:20px 0}
+section.hot+section{border-top:0}
+.kicker{display:inline-block;margin:0 0 8px;padding:3px 12px;border-radius:99px;background:var(--pink);color:#fff;font-size:15px;font-weight:700}
+.bigmsg{background:var(--card);border-left:6px solid var(--pink);border-radius:16px;padding:16px 18px;font-size:1.05em}
+.bigmsg b{display:block;font-size:1.2em;color:var(--pink);margin-bottom:4px}
+.chk{margin-top:18px;background:var(--card);border-radius:22px;padding:20px;border:2px solid var(--pink)}
+.chk h3{font-size:24px;margin-bottom:6px}
+.chk .q{font-weight:700;margin:16px 0 8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{min-height:50px;padding:6px 16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:17px;font-weight:600;cursor:pointer;text-align:start;line-height:1.3}
+.opts button small{display:block;font-weight:600;font-size:15px;color:var(--pink);margin-top:2px}
+.opts button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#fff}.opts button[aria-pressed=true] small{color:#fff}
+.verdict{margin-top:18px}
+.verdict:empty{display:none}
+.vd{border-radius:18px;padding:18px 20px;animation:vin .35s ease}
+@keyframes vin{from{opacity:0;transform:translateY(8px)}}
+.vd .tag{display:inline-block;padding:4px 14px;border-radius:99px;font-weight:700;font-size:19px;color:#fff;margin-bottom:10px}
+.vd p{margin:0 0 10px}.vd p:last-child{margin:0}
+.vd.ok{background:var(--okS)}.vd.ok .tag{background:var(--ok)}
+.vd.cond{background:light-dark(#fff6e0,#33290f)}.vd.cond .tag{background:light-dark(#b06a00,#d79a2b)}
+.vd.no{background:light-dark(#eef0f2,#24272a)}.vd.no .tag{background:light-dark(#596169,#7d868f)}
+.vd.ask{background:light-dark(#e8f0ff,#16213a)}.vd.ask .tag{background:light-dark(#2f5fd0,#5f8bf0)}
+@media(prefers-reduced-motion:reduce){.vd{animation:none}}
+/* navbar */
+.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topin{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px max(2vw,12px);min-height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:19px;margin-right:auto;min-width:0}
+.brand .logo{width:40px;height:40px;border-radius:12px;background:var(--pink);color:#fff;display:grid;place-items:center;flex:none}
+.logo svg{width:22px;height:22px;stroke:#fff}
+.brand>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:52px;min-height:52px;padding:4px 8px;border-radius:14px;border:0;background:transparent;color:var(--ink);text-decoration:none;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer}
+.ib:hover,.ib[aria-expanded=true]{background:var(--pinkS);color:var(--pink)}
+.ib svg{width:24px;height:24px}
+.ib.sos{background:var(--red);color:#fff}.ib.sos:hover{background:var(--red);color:#fff;filter:brightness(1.1)}
+svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.secbtn{display:none}
+@media(min-width:900px){.secbtn{display:flex}.sidebtn{display:none}}
+@media(max-width:599px){.ib .lb{display:none}.ib{min-width:48px}.brand{font-size:17px}}
+/* mega menu */
+.mega{position:absolute;left:0;right:0;top:100%;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 24px 40px -24px #0005;max-height:calc(100vh - 70px);overflow:auto}
+.mega[hidden]{display:none}
+.megain{max-width:1240px;margin:0 auto;padding:22px max(4vw,20px) 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:22px 32px}
+.mega h4{margin:0 0 8px;font-size:15px;color:var(--mute);font-weight:600}
+.mega a,.mega button.age{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 10px;margin:0 -10px;border-radius:12px;color:var(--ink);text-decoration:none;font:inherit;font-size:18px;background:none;border:0;cursor:pointer;text-align:start;width:calc(100% + 20px)}
+.mega a:hover,.mega button.age:hover{background:var(--pinkS)}
+.mega a svg{width:22px;height:22px;color:var(--pink);flex:none}
+.agegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.mega .sosbox{background:var(--redS);border-radius:16px;padding:16px}
+.mega .sosbox a{color:var(--red);font-weight:700;font-size:22px}
+/* layout + sidebar */
+.layout{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.layout{grid-template-columns:250px minmax(0,1fr);gap:20px;padding:0 max(2vw,12px)}}
+.side{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;padding:28px 0}
+.side h4{margin:0 0 10px 12px;font-size:15px;color:var(--mute);font-weight:600}
+.side a{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 12px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:600;font-size:17px}
+.side a svg{width:22px;height:22px;color:var(--mute);flex:none}
+.side a:hover{background:var(--pinkS)}
+.side a[aria-current=true]{background:var(--pink);color:#fff}.side a[aria-current=true] svg{color:#fff}
+.side .mini{margin:18px 12px 0;padding:14px;border-radius:14px;background:var(--redS);font-size:15px}
+.side .mini a{display:inline;min-height:0;padding:0;color:var(--red);font-size:20px}
+.sidehead{display:none}
+@media(max-width:899px){
+ .side{position:fixed;top:0;left:0;bottom:0;width:min(84vw,320px);max-height:none;height:100vh;height:100dvh;z-index:50;background:var(--bg);padding:16px;transform:translateX(-105%);transition:transform .25s ease;box-shadow:12px 0 40px -20px #0006}
+ .side.open{transform:none}
+ .sidehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+ .sidehead b{font-size:20px}
+}
+.scrim{position:fixed;inset:0;background:#0006;z-index:40}
+.scrim[hidden]{display:none}
+/* fade in */
+html.js .fade{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+html.js .fade.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html.js .fade{opacity:1;transform:none;transition:none}.side{transition:none}}
+/* footer */
+.foot{background:light-dark(#2a1a20,#0d0a0b);color:#f4e9ed;margin-top:20px}
+.footin{max-width:1240px;margin:0 auto;padding:44px max(4vw,20px) 28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:28px 40px}
+.foot h4{margin:0 0 12px;font-size:17px;color:#fff}
+.foot p,.foot li{font-size:16px;line-height:1.7;color:#d9c8ce}
+.foot ul{list-style:none;padding:0;margin:0}.foot li{margin:0 0 8px}
+.foot a{color:#ffb3cb}
+.foot .fbrand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;color:#fff;margin-bottom:10px}
+.foot .fbrand .logo{width:40px;height:40px;border-radius:12px;background:var(--pink);display:grid;place-items:center}
+.foot .call{margin-top:6px;min-height:56px;font-size:22px}
+.footbar{border-top:1px solid #ffffff22;max-width:1240px;margin:0 auto;padding:18px max(4vw,20px) 28px;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:14px;color:#bfaab2}
+.footbar a{color:#bfaab2}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M3 15h18M9 10v10"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h2M14 14h2M8 17h2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M9 3h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="m8.5 13.5 2.5 2.5 4.5-5"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3h-1"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+</svg>
+<nav class="top" aria-label="เมนูหลัก">
+ <div class="topin">
+  <button class="ib sidebtn" type="button" id="sideBtn" aria-controls="side" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-side"/></svg><span class="lb">หัวข้อ</span></button>
+  <a class="brand" href="#top"><span class="logo"><svg class="i" aria-hidden="true"><use href="#i-drop"/></svg></span><span>การรับวัคซีนในเด็ก</span></a>
+  <a class="ib secbtn" href="#overview"><svg class="i" aria-hidden="true"><use href="#i-table"/></svg><span class="lb">ตารางภาพรวม</span></a><a class="ib secbtn" href="#schedule"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg><span class="lb">ตามอายุ</span></a><a class="ib secbtn" href="#late"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg><span class="lb">ฉีดล่าช้า</span></a><a class="ib secbtn" href="#map"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span class="lb">ที่ฉีดวัคซีน</span></a><a class="ib secbtn" href="#danger"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg><span class="lb">อาการอันตราย</span></a>
+  <button class="ib" type="button" id="megaBtn" aria-controls="mega" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="lb">เมนู</span></button>
+  <a class="ib sos" href="tel:1669" aria-label="โทร 1669 ฉุกเฉิน"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg><span class="lb">1669</span></a>
+ </div>
+ <div class="mega" id="mega" hidden>
+  <div class="megain">
+   <div><h4>หัวข้อในหน้านี้</h4><a href="#overview"><svg class="i" aria-hidden="true"><use href="#i-table"/></svg>ตารางภาพรวม</a><a href="#schedule"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>ตารางวัคซีน</a><a href="#late"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>ฉีดไม่ครบ / ล่าช้า</a><a href="#check"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>เช็กอาการ</a><a href="#care"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>ดูแลหลังฉีด</a><a href="#danger"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>อาการอันตราย</a><a href="#map"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>ที่ฉีดวัคซีน ชัยภูมิ</a><a href="#faq"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>คำถามพบบ่อย</a><a href="#share"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg>แชร์ / QR</a></div>
+   <div><h4>วัคซีนตามช่วงอายุ</h4><div class="agegrid" id="megaAges"></div></div>
+   <div><h4>ฉุกเฉิน</h4><div class="sosbox"><p style="margin:0 0 6px">หายใจลำบาก ชัก ซึมมาก ไข้สูงเกิน 39 องศา</p><a href="tel:1669"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg>โทร 1669</a></div>
+   <h4 style="margin-top:18px">ข้อมูลอ้างอิง</h4><a href="https://shorturl-ddc.moph.go.th/YpCPX">ตารางวัคซีน ปี 2569 กรมควบคุมโรค</a></div>
+  </div>
+ </div>
+</nav>
+<div class="scrim" id="scrim" hidden></div>
+<div class="layout">
+<aside class="side" id="side" aria-label="หัวข้อ">
+ <div class="sidehead"><b>หัวข้อ</b><button class="ib" type="button" id="sideClose" aria-label="ปิด"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+ <h4>ในหน้านี้</h4>
+ <a href="#top" data-spy="top"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>หน้าแรก</a><a href="#overview" data-spy="overview"><svg class="i" aria-hidden="true"><use href="#i-table"/></svg>ตารางภาพรวม</a><a href="#schedule" data-spy="schedule"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>ตารางวัคซีน</a><a href="#late" data-spy="late"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>ฉีดไม่ครบ / ล่าช้า</a><a href="#check" data-spy="check"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>เช็กอาการ</a><a href="#care" data-spy="care"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>ดูแลหลังฉีด</a><a href="#danger" data-spy="danger"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>อาการอันตราย</a><a href="#map" data-spy="map"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>ที่ฉีดวัคซีน ชัยภูมิ</a><a href="#faq" data-spy="faq"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>คำถามพบบ่อย</a><a href="#share" data-spy="share"><svg class="i" aria-hidden="true"><use href="#i-qr"/></svg>แชร์ / QR</a>
+ <div class="mini">เจ็บป่วยฉุกเฉิน<br><a href="tel:1669">โทร 1669</a></div>
+</aside>
+<main>
+<header id="top" class="fade">
+ <h1>การรับวัคซีนในเด็ก</h1>
+ <p>ตารางวัคซีนพื้นฐานของเด็กไทย อาการหลังฉีด และวิธีดูแลลูก สำหรับพ่อแม่ อ่านจบในไม่กี่นาที</p>
+ <a class="cta" href="#late"><span class="ctai"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></span><span><b>ลูกฉีดวัคซีนไม่ครบ หรือเลยนัดไปแล้ว?</b>ส่วนใหญ่ยังฉีดต่อได้ทันที ไม่ต้องเริ่มใหม่ แตะเพื่อเช็กว่าลูกยังฉีดได้ไหม</span><span class="ctago">›</span></a>
+</header>
+<section id="overview">
+ <h2>ตารางวัคซีนภาพรวม</h2>
+ <p>วัคซีนพื้นฐานที่เด็กไทยได้รับฟรี ตามกำหนดการของกระทรวงสาธารณสุข ปี 2569 แตะแถวใดก็ได้เพื่อดูรายละเอียดและอาการหลังฉีด</p>
+ <div class="ovwrap"><table class="ov"><thead><tr><th scope="col">อายุ</th><th scope="col">วัคซีนที่ได้รับ</th><th scope="col"><span class="sr">ดูรายละเอียด</span></th></tr></thead><tbody id="ovBody"></tbody></table></div>
+ <p class="note">ตัวเลขหลังชื่อวัคซีนคือเข็มที่เท่าไร • ไข้หวัดใหญ่ให้ช่วงรณรงค์ปีละครั้ง ไม่อยู่ในตารางนัดปกติ</p>
+</section>
+
+<section id="schedule">
+ <h2>ลูกอายุเท่าไร?</h2>
+ <p>แตะอายุของลูก หรือปัดซ้าย-ขวา เพื่อดูวัคซีนแต่ละช่วงอายุและอาการหลังฉีด</p>
+ <div class="chips" id="ages" role="tablist" aria-label="เลือกอายุ"></div>
+ <div class="carbar">
+  <button type="button" class="nav" id="prev" aria-label="ช่วงอายุก่อนหน้า">‹</button>
+  <p class="count" id="count" aria-live="polite"></p>
+  <button type="button" class="nav" id="next" aria-label="ช่วงอายุถัดไป">›</button>
+ </div>
+ <div class="car" id="car" tabindex="0" aria-label="วัคซีนตามช่วงอายุ ปัดซ้ายขวาเพื่อดูช่วงอายุอื่น"></div>
+ <div class="dots" id="dots" aria-hidden="true"></div>
+ <p class="note">ยึดวันนัดและชนิดวัคซีนตามที่เจ้าหน้าที่บันทึกในสมุดสีชมพูของลูกเป็นหลัก เพราะตารางอาจปรับทุกปี</p>
+</section>
+
+<section id="late" class="hot">
+ <p class="kicker">สำคัญสำหรับพ่อแม่</p>
+ <h2>ฉีดไม่ครบ หรือเลยนัดไปแล้ว ทำอย่างไรต่อ?</h2>
+ <div class="bigmsg"><b>ไม่ต้องรอปีใหม่ และไม่ต้องเริ่มนับใหม่</b>วัคซีนที่ลูกขาด ส่วนใหญ่ฉีดได้ทันทีในวันที่พาไปพบเจ้าหน้าที่ มีแค่บางตัวที่มีเงื่อนไขเรื่องอายุ เช็กได้ด้านล่าง</div>
+ <div class="chk" id="chk">
+  <h3>เช็กว่าลูกยังฉีดได้ไหม</h3>
+  <p class="q">1. ตอนนี้ลูกอายุเท่าไร</p>
+  <div class="opts" id="ckAge" role="group" aria-label="อายุลูกตอนนี้"></div>
+  <p class="q">2. วัคซีนที่ลูกพลาดไป <span class="note" style="font-weight:400">(ตัวเล็กใต้ชื่อคืออายุที่ต้องฉีด)</span></p>
+  <div class="opts" id="ckVx" role="group" aria-label="วัคซีนที่พลาด"></div>
+  <div class="verdict" id="ckOut" aria-live="polite"></div>
+ </div>
+ <p style="margin-top:22px">รายละเอียดทั้งหมดตาม<b>กำหนดการให้วัคซีนแก่เด็กที่มารับวัคซีนไม่ครบถ้วนหรือล่าช้า</b> ของกระทรวงสาธารณสุข ปี 2569</p>
+ <ol class="care">
+  <li><b>ไม่ต้องเริ่มนับใหม่</b>เข็มที่ลูกเคยได้แล้วยังนับต่อได้ ฉีดเข็มถัดไปต่อจากเดิมเลย</li>
+  <li><b>พาไปให้เร็วที่สุด พร้อมสมุดสีชมพู</b>วัคซีนที่ยังขาด ฉีดได้ทันทีในวันที่พาลูกไปพบเจ้าหน้าที่</li>
+  <li><b>ทำตามตารางเร่งรัดด้านล่าง</b>เจ้าหน้าที่จะนัดให้ครบภายใน 1 ปี แล้วกลับไปฉีดตามตารางปกติ</li>
+  <li><b>โรต้าที่ล่าช้า</b>พิจารณาให้ได้ในเด็กอายุไม่เกิน 2 ปี ตามคำแนะนำขององค์การอนามัยโลก</li>
+ </ol>
+ <div class="tabs" role="tablist" aria-label="เลือกช่วงอายุลูก">
+  <button type="button" role="tab" id="tabY" aria-selected="true" aria-controls="lateList">ลูกอายุ 1–6 ปี</button>
+  <button type="button" role="tab" id="tabO" aria-selected="false" aria-controls="lateList">อายุ 7 ปีขึ้นไป</button>
+ </div>
+ <p class="note" style="margin-top:12px">"เดือนที่" นับจากวันแรกที่พาลูกไปพบเจ้าหน้าที่ (เดือนที่ 0)</p>
+ <ol class="tl" id="lateList" role="tabpanel" aria-live="polite"></ol>
+ <p class="extra">วัคซีน PCV ที่ฉีดไม่ทันตามนัด ยังไม่อยู่ในตารางเร่งรัดนี้ ให้สอบถามเจ้าหน้าที่ว่าควรฉีดเมื่อไร</p>
+</section>
+
+<section id="check">
+ <h2>ฉีดแล้ว อาการแบบนี้ปกติไหม?</h2>
+ <label for="vx">1. ลูกได้วัคซีนอะไร</label>
+ <select id="vx"></select>
+ <label id="dl" style="margin-top:18px">2. ฉีดมาแล้วกี่วัน</label>
+ <div class="days" id="days" role="group" aria-labelledby="dl"></div>
+ <div class="result" id="result" aria-live="polite"></div>
+</section>
+
+<section id="care">
+ <h2>ดูแลลูกหลังฉีด</h2>
+ <ol class="care">
+  <li><b>รอดูอาการ 30 นาที</b>อยู่ที่สถานพยาบาลก่อนกลับบ้าน</li>
+  <li><b>ปวดบวมตรงที่ฉีด</b>ใช้ผ้าชุบน้ำเย็นประคบเบา ๆ ไม่ต้องนวด ไม่ต้องทายา</li>
+  <li><b>มีไข้</b>เช็ดตัวด้วยน้ำธรรมดา ให้ดื่มนมหรือน้ำบ่อย ๆ ใส่เสื้อบาง ๆ</li>
+  <li><b>ยาลดไข้</b>ใช้พาราเซตามอลตามน้ำหนักลูก ตามฉลากหรือที่หมอ/เภสัชกรบอก ห้ามให้แอสไพริน</li>
+  <li><b>ตุ่มหนองที่ไหล่ซ้าย (BCG)</b>เป็นเรื่องปกติ ปล่อยไว้ อย่าบ่ง อย่าใส่ยา อย่าปิดแผล</li>
+  <li><b>มีอาการแปลก ๆ</b>จดเวลาที่เริ่มเป็น แล้วโทรบอก รพ.สต. หรือโรงพยาบาลที่ฉีด</li>
+ </ol>
+</section>
+
+<section id="danger" class="fade">
+ <h2>รีบไปโรงพยาบาลทันที ถ้าลูก…</h2>
+ <ul>
+  <li>หายใจลำบาก ปากหรือหน้าบวม ผื่นขึ้นทั้งตัว</li>
+  <li>ชัก เกร็ง หรือกระตุก</li>
+  <li>ซึม ตัวอ่อนปวกเปียก ปลุกไม่ค่อยตื่น</li>
+  <li>ร้องไม่หยุดนานเกิน 3 ชั่วโมง</li>
+  <li>ไข้สูงเกิน 39 องศา หรือมีไข้เกิน 2 วัน<br><span class="note">ทารกอายุไม่ถึง 3 เดือนมีไข้ ให้ไปหาหมอเลย</span></li>
+  <li>หลังหยอดโรต้า: ร้องเป็นพัก ๆ ขาคู้ อาเจียนมาก หรืออุจจาระมีมูกเลือด</li>
+  <li>มีจุดเลือดออกตามตัว หรือฟกช้ำง่าย</li>
+ </ul>
+ <a class="call" href="tel:1669">โทร 1669 <span>ฉุกเฉิน</span></a>
+</section>
+
+<section id="map">
+ <h2>สถานที่รับวัคซีนเด็ก ในจังหวัดชัยภูมิ</h2>
+ <p>วัคซีนพื้นฐานของเด็กฉีดฟรีที่โรงพยาบาลรัฐ และโรงพยาบาลส่งเสริมสุขภาพตำบล (รพ.สต.) ใกล้บ้าน ปัดการ์ดด้านล่างเพื่อพาแผนที่บินไปยังแต่ละแห่ง หรือแตะ "เต็มจอ" เพื่อดูภาพใหญ่</p>
+ <div class="mtools">
+  <div class="seg" role="group" aria-label="ประเภทสถานที่">
+   <button type="button" data-f="all" aria-pressed="true">ทั้งหมด</button>
+   <button type="button" data-f="hosp" aria-pressed="false">โรงพยาบาล</button>
+   <button type="button" data-f="pcu" aria-pressed="false">รพ.สต. / ศูนย์สุขภาพ</button>
+  </div>
+  <input type="search" id="mq" placeholder="ค้นหาชื่อ เช่น ภูเขียว" aria-label="ค้นหาสถานที่">
+ </div>
+ <div class="mframe" id="mframe">
+  <div class="lmap" id="lmap" aria-label="แผนที่สถานที่รับวัคซีน จังหวัดชัยภูมิ"></div>
+  <div class="mbtns">
+   <button type="button" class="mb" id="layBtn" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-layers"/></svg><span>แผนที่ถนน</span></button>
+   <button type="button" class="mb" id="nearBtn"><svg class="i" aria-hidden="true"><use href="#i-loc"/></svg><span>ใกล้ฉัน</span></button>
+   <button type="button" class="mb" id="fsBtn" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-full"/></svg><span>เต็มจอ</span></button>
+  </div>
+  <p class="mmsg" id="mmsg">กำลังโหลดแผนที่…</p>
+  <div class="fbar">
+   <button type="button" class="nav fprev" id="fprev" aria-label="สถานที่ก่อนหน้า">‹</button>
+   <div class="fcar" id="fcar" tabindex="0" aria-label="รายชื่อสถานที่ ปัดซ้ายขวา"></div>
+   <button type="button" class="nav fnext" id="fnext" aria-label="สถานที่ถัดไป">›</button>
+  </div>
+ </div>
+ <p class="count" id="fcount" style="margin-top:10px"></p>
+ <h3 style="margin:26px 0 10px;font-size:20px">ค้นหาตามอำเภอ</h3>
+ <div class="dgrid" id="dgrid"></div>
+ <p class="note" style="margin-top:14px">ตำแหน่งดึงจาก OpenStreetMap ซึ่งเป็นแผนที่ที่ประชาชนช่วยกันบันทึก ยังไม่ใช่ทะเบียนทางการ และอาจไม่ครบทุกแห่ง ควรโทรถามวันและเวลาของ "คลินิกเด็กดี" (วันฉีดวัคซีนเด็ก) ก่อนเดินทาง โรงพยาบาลเอกชนอาจมีค่าใช้จ่าย</p>
+</section>
+
+<section id="faq">
+ <h2>คำถามที่พ่อแม่ถามบ่อย</h2>
+ <details><summary>ลูกเป็นหวัดนิดหน่อย ฉีดได้ไหม?</summary><p>ได้ ถ้าไม่มีไข้สูง ถ้าป่วยหนักให้เลื่อนไปก่อน เจ้าหน้าที่จะตรวจดูก่อนฉีดทุกครั้ง</p></details>
+ <details><summary>เลยวันนัดไปแล้ว ต้องเริ่มใหม่ไหม?</summary><p>ไม่ต้องเริ่มใหม่ วัคซีนที่ยังไม่ได้ ฉีดได้ทันทีที่พาลูกไป และเข็มต่อไปก็ฉีดต่อจากเดิมได้เลย เจ้าหน้าที่จะนัดตามให้ครบภายใน 1 ปี ยกเว้นโรต้า ที่ครั้งแรกควรได้ก่อนอายุครบ 15 สัปดาห์ และครั้งสุดท้ายควรเสร็จก่อน 32 สัปดาห์ ถ้ามารับล่าช้า พิจารณาให้ได้ในเด็กอายุไม่เกิน 2 ปี ตามคำแนะนำขององค์การอนามัยโลก ดูขั้นตอนเต็มในหัวข้อ "ฉีดไม่ครบหรือเลยนัด"</p></details>
+ <details><summary>แม่ตั้งครรภ์ต้องฉีดวัคซีนอะไร?</summary><p>ฉีดฟรีที่ฝากครรภ์ 3 ชนิด: <b>คอตีบ-บาดทะยัก (dT)</b> 0–3 ครั้งตามประวัติที่เคยได้ <b>ไอกรนชนิดไร้เซลล์ (aP)</b> 1 ครั้งที่อายุครรภ์ 20–32 สัปดาห์ ทุกการตั้งครรภ์ เพื่อส่งภูมิต้านทานไปป้องกันไอกรนให้ลูกช่วงแรกเกิด และ <b>ไข้หวัดใหญ่</b> 1 ครั้ง แนะนำที่อายุครรภ์ 12–20 สัปดาห์</p></details>
+ <details><summary>ฉีดหลายเข็มในวันเดียว อันตรายไหม?</summary><p>ไม่อันตราย ร่างกายเด็กรับได้ และทำให้ลูกได้รับการป้องกันเร็วขึ้น</p></details>
+ <details><summary>ทำไมฉีดคอตีบ-ไอกรนแล้วลูกไข้ขึ้น?</summary><p>วัคซีนชนิดที่ใช้ในโครงการฟรีทำให้มีไข้ได้บ่อย มักเป็นใน 1–2 วันแรกแล้วหายเอง</p></details>
+ <details><summary>วัคซีนทำให้เป็นออทิซึมจริงไหม?</summary><p>ไม่จริง มีการศึกษาในเด็กหลายล้านคนแล้ว ไม่พบความเกี่ยวข้อง</p></details>
+ <details><summary>มีวัคซีนฟรีใหม่ ๆ ไหม?</summary><p>มีครับ วัคซีนนิวโมคอคคัส (PCV) ป้องกันปอดอักเสบและเยื่อหุ้มสมองอักเสบ ฉีดฟรีแล้วทั่วประเทศตั้งแต่ปลายปี 2569 สำหรับเด็กที่เกิดตั้งแต่ 1 ต.ค. 2568 ฉีด 3 เข็ม ที่อายุ 2 เดือน 4 เดือน และ 1 ปี นอกจากนี้ยังขยายวัคซีนไข้หวัดใหญ่ให้เด็กถึงอายุต่ำกว่า 5 ปี</p></details>
+</section>
+
+<section class="share fade" id="share">
+ <h2>ส่งต่อให้พ่อแม่คนอื่น</h2>
+ <p>สแกน QR นี้ด้วยกล้องมือถือ เพื่อเปิดอ่านหน้านี้ได้ทันที</p>
+ <div id="qr" aria-label="QR code ลิงก์เว็บไซต์นี้"><span class="note">กำลังสร้าง QR…</span></div>
+ <div><button class="btn" type="button" id="copy">คัดลอกลิงก์</button></div>
+ <p class="url" id="url"></p>
+</section>
+
+</main>
+</div>
+<footer class="foot">
+ <div class="footin">
+  <div><div class="fbrand"><span class="logo"><svg class="i" aria-hidden="true"><use href="#i-drop"/></svg></span>การรับวัคซีนในเด็ก</div><p>คู่มือสั้น ๆ สำหรับพ่อแม่ เรื่องวัคซีนพื้นฐานของเด็กไทยและอาการหลังฉีด</p></div>
+  <div><h4>หัวข้อ</h4><ul><li><a href="#overview">ตารางภาพรวม</a></li><li><a href="#schedule">ตารางวัคซีน</a></li><li><a href="#late">ฉีดไม่ครบ / ล่าช้า</a></li><li><a href="#check">เช็กอาการ</a></li><li><a href="#care">ดูแลหลังฉีด</a></li><li><a href="#danger">อาการอันตราย</a></li><li><a href="#map">ที่ฉีดวัคซีน ชัยภูมิ</a></li><li><a href="#faq">คำถามพบบ่อย</a></li><li><a href="#share">แชร์ / QR</a></li></ul></div>
+  <div><h4>ข้อมูลจาก</h4><ul>
+   <li><a href="https://shorturl-ddc.moph.go.th/YpCPX">กำหนดการให้วัคซีนตามแผนงานสร้างเสริมภูมิคุ้มกันโรค ปี 2569 กรมควบคุมโรค</a></li><li><a href="https://ddc.moph.go.th/uploads/ckeditor2/dcd/files/1_Vaccine%20Schedule%202566_V3.pdf">กำหนดการให้วัคซีน ปี 2566</a></li>
+   <li><a href="https://www.hfocus.org/content/2026/11/40169">เริ่มให้วัคซีน PCV ทั่วประเทศ (พ.ย. 2569)</a></li>
+   <li><a href="https://www.bangkokbiznews.com/health/public-health/1203417">นโยบายวัคซีนปี 2569</a></li>
+   <li><a href="https://www.openstreetmap.org/">ตำแหน่งสถานที่: © OpenStreetMap contributors</a></li><li>ภาพดาวเทียม: © Esri, Maxar, Earthstar Geographics</li><li><a href="https://www.pidst.or.th/">สมาคมโรคติดเชื้อในเด็กแห่งประเทศไทย</a></li></ul></div>
+  <div><h4>ฉุกเฉิน</h4><p>หายใจลำบาก ชัก ซึมมาก หรือไข้สูง พาไปโรงพยาบาลทันที</p><a class="call" href="tel:1669">โทร 1669 <span>ฉุกเฉิน</span></a></div>
+ </div>
+ <div class="footbar"><span>หน้านี้เป็นความรู้ทั่วไป ไม่ใช่คำวินิจฉัยของแพทย์ ถ้าลูกมีอาการผิดปกติ ปรึกษาหมอ พยาบาล หรือเภสัชกร</span><span>ปรับปรุงล่าสุด ธันวาคม 2569 • <a href="#top">กลับขึ้นด้านบน</a></span></div>
+</footer>
+<script>
+{
+const H=location.hostname;
+const SITE=/^https?:$/.test(location.protocol)&&H&&!/claude|anthropic|usercontent|localhost/.test(H)?location.origin+location.pathname:'https://claude.ai/artifact/8Z9XqqRigBwhiHXMVC2KMn';
+const V={
+ bcg:{n:'บีซีจี (BCG)',d:'วัณโรค',se:['ตุ่มแดง แล้วเป็นตุ่มหนองเล็ก ๆ ที่ไหล่ซ้าย ใน 2–4 สัปดาห์','แผลหายเองเป็นแผลเป็นเล็ก ๆ ใน 2–3 เดือน'],go:'แผลบวมแดงลามกว้าง หรือมีก้อนใต้รักแร้โตมาก',
+  t:[[0,7,'จุดที่ฉีดอาจยังเรียบ ไม่มีอะไร เป็นเรื่องปกติ'],[8,60,'ช่วงนี้มักเห็นตุ่มแดงหรือตุ่มหนองที่ไหล่ซ้าย ปล่อยไว้ อย่าบ่ง อย่าใส่ยา'],[61,999,'แผลควรหายเหลือแผลเป็นเล็ก ๆ ถ้ายังบวมแดง ให้ไปตรวจ']]},
+ hb:{n:'ตับอักเสบบี',d:'ไวรัสตับอักเสบบี',se:['ปวดบวมตรงที่ฉีด','ไข้ต่ำ ๆ 1–2 วัน'],go:'หายใจลำบาก ผื่นขึ้นทั้งตัว (พบน้อยมาก)',
+  t:[[0,2,'อาจปวดบวมหรือไข้ต่ำได้ ดูแลตามอาการ'],[3,999,'อาการควรหายแล้ว ถ้ายังมีไข้ ให้พาไปตรวจ']]},
+ dtp:{n:'คอตีบ-บาดทะยัก-ไอกรน-ตับอักเสบบี-ฮิบ',d:'5 โรคในเข็มเดียว',se:['ไข้ ตัวร้อน มักเริ่มวันแรก','ปวดบวมแดง หรือเป็นก้อนแข็งตรงที่ฉีด','งอแง กินน้อยลง'],go:'ร้องไม่หยุดเกิน 3 ชั่วโมง ชัก หรือตัวอ่อนปวกเปียก',
+  t:[[0,2,'ช่วงนี้พบไข้ ปวดบวม และงอแงได้บ่อยที่สุด เช็ดตัว ให้ยาลดไข้ตามน้ำหนัก ประคบเย็น'],[3,14,'ไข้ควรลงแล้ว ก้อนแข็งตรงที่ฉีดค่อย ๆ ยุบเองในหลายสัปดาห์'],[15,999,'ไข้ที่เกิดใหม่ช่วงนี้ มักไม่เกี่ยวกับวัคซีน ควรหาสาเหตุอื่น']],bad:[0,3]},
+ opv:{n:'โปลิโอ ชนิดหยอด',d:'โปลิโอ',se:['ส่วนใหญ่ไม่มีอาการเลย'],go:'แขนขาอ่อนแรงทันที (พบน้อยมาก)',t:[[0,999,'ปกติไม่มีอาการ ถ้ามีแขนขาอ่อนแรง ให้ไปพบหมอ']]},
+ ipv:{n:'โปลิโอ ชนิดฉีด',d:'โปลิโอ',se:['ปวดบวมตรงที่ฉีด'],go:'หายใจลำบาก ผื่นขึ้นทั้งตัว (พบน้อยมาก)',t:[[0,2,'อาจปวดบวมเล็กน้อย'],[3,999,'อาการควรหายแล้ว']]},
+ rota:{n:'โรต้า ชนิดหยอด',d:'ท้องเสียรุนแรง',se:['ถ่ายเหลวเล็กน้อย','แหวะนม อาเจียนเล็กน้อย'],go:'ร้องเป็นพัก ๆ ขาคู้ อาเจียนมาก หรืออุจจาระมีมูกเลือด โดยเฉพาะใน 7 วันแรก',
+  t:[[0,7,'อาจถ่ายเหลวหรือแหวะนมได้ ให้นมตามปกติ และคอยสังเกตอาการด้านล่าง'],[8,999,'ท้องเสียช่วงนี้ มักมาจากสาเหตุอื่น']],bad:[0,7]},
+ mmr:{n:'หัด-คางทูม-หัดเยอรมัน',d:'หัด คางทูม หัดเยอรมัน',se:['ไข้และผื่นจาง ๆ มักเกิดช้า ประมาณ 5–12 วันหลังฉีด','แก้มหรือข้างหูบวมเล็กน้อย'],go:'ชัก หรือมีจุดเลือดออกตามตัว ฟกช้ำง่าย',
+  t:[[0,4,'ช่วงแรกมักยังไม่มีอาการ'],[5,12,'ช่วงนี้อาจมีไข้และผื่นจาง ๆ ไม่ติดต่อ หายเองใน 2–3 วัน'],[13,999,'ไข้หรือผื่นหลังจากนี้ ควรพาไปตรวจหาสาเหตุอื่น']],bad:[5,42]},
+ je:{n:'ไข้สมองอักเสบเจอี',d:'ไข้สมองอักเสบ',se:['ปวดบวมตรงที่ฉีด','ไข้ต่ำ ๆ งอแงเล็กน้อย'],go:'หายใจลำบาก ผื่นขึ้นทั้งตัว (พบน้อยมาก)',t:[[0,3,'อาจปวดบวมหรือไข้ต่ำได้'],[4,999,'อาการควรหายแล้ว']]},
+ flu:{n:'ไข้หวัดใหญ่',d:'ไข้หวัดใหญ่ (ฉีดปีละครั้ง)',se:['ปวดบวมตรงที่ฉีด','ไข้ต่ำ ปวดเมื่อย 1–2 วัน'],go:'หายใจลำบาก ผื่นขึ้นทั้งตัว (พบน้อยมาก)',t:[[0,2,'อาจไข้ต่ำ ปวดเมื่อยได้'],[3,999,'อาการควรหายแล้ว ถ้าไข้สูงไอมาก อาจติดเชื้ออื่น']]},
+ hpv:{n:'เอชพีวี (HPV)',d:'มะเร็งปากมดลูก',se:['ปวดแขน','ปวดหัว มึนงงเล็กน้อย'],go:'หายใจลำบาก ผื่นขึ้นทั้งตัว (พบน้อยมาก) • ถ้ารู้สึกจะเป็นลม ให้นั่งหรือนอนพักทันที',t:[[0,2,'อาจปวดแขนหรือปวดหัว หายเองใน 1–2 วัน'],[3,999,'อาการควรหายแล้ว']]},
+ dt:{n:'คอตีบ-บาดทะยัก (dT)',d:'คอตีบ บาดทะยัก',se:['ปวดบวมแขน ยกแขนลำบาก 1–2 วัน','ไข้ต่ำ ๆ'],go:'แขนบวมแดงร้อนมาก หรือหายใจลำบาก',t:[[0,3,'อาจปวดแขนบวมได้ ประคบเย็น'],[4,999,'อาการควรหายแล้ว']]},
+ pcv:{n:'นิวโมคอคคัส (PCV)',isNew:1,d:'ปอดอักเสบ เยื่อหุ้มสมองอักเสบ และติดเชื้อในกระแสเลือด จากเชื้อนิวโมคอคคัส',se:['ปวด บวม แดงตรงที่ฉีด','ไข้ต่ำ ๆ งอแง กินน้อยลง 1–2 วัน','ง่วงนอนมากกว่าปกติเล็กน้อย'],go:'ชัก ไข้สูงเกิน 39 องศา หรือหายใจลำบาก ผื่นขึ้นทั้งตัว (พบน้อยมาก)',
+  t:[[0,2,'อาจมีไข้ต่ำ ปวดบวม งอแงได้ เช็ดตัว ประคบเย็น ให้ยาลดไข้ตามน้ำหนัก'],[3,999,'อาการควรหายแล้ว ถ้ายังมีไข้ ให้พาไปตรวจหาสาเหตุอื่น']]}
+};
+const PCV='วัคซีน PCV ใหม่ ฟรีสำหรับเด็กที่เกิดตั้งแต่ 1 ต.ค. 2568 ฉีด 3 เข็ม ที่อายุ 2 เดือน 4 เดือน และ 1 ปี (เข็มกระตุ้น) ถ้าสถานพยาบาลใกล้บ้านยังไม่มี ให้สอบถามเจ้าหน้าที่';
+const A=[
+ ['แรกเกิด','',['hb','bcg'],'ตับอักเสบบีเข็มแรก ควรได้เร็วที่สุดภายใน 24 ชั่วโมงหลังคลอด • บีซีจีฉีดก่อนออกจากโรงพยาบาล'],
+ ['1 เดือน','บางราย',['hb'],'ตับอักเสบบีเข็มที่ 2 ให้เฉพาะเด็กที่แม่เป็นพาหะไวรัสตับอักเสบบี'],
+ ['2 เดือน','',['dtp','ipv','rota','pcv'],'โปลิโอเข็มแรกเป็นชนิดฉีด (IPV) • โรต้าครั้งแรกควรได้ก่อนลูกอายุครบ 15 สัปดาห์ (ประมาณ 3 เดือนครึ่ง) อย่าเลื่อนนัดนาน • '+PCV],
+ ['4 เดือน','',['dtp','ipv','rota','pcv'],'โปลิโอชนิดฉีด (IPV) เข็มที่ 2 • โรต้าครั้งสุดท้ายควรเสร็จก่อนลูกอายุครบ 32 สัปดาห์ (ประมาณ 7 เดือนครึ่ง) • PCV เข็มที่ 2'],
+ ['6 เดือน','',['dtp','opv','rota'],'โปลิโอครั้งที่ 3 เป็นชนิดหยอด (OPV) • ถ้าลูกได้โรต้าชนิด Rotarix ให้เพียง 2 ครั้ง ไม่ต้องหยอดครั้งที่ 3 • โรต้าครั้งสุดท้ายควรเสร็จก่อนอายุครบ 32 สัปดาห์'],
+ ['9 เดือน','',['mmr'],'หัด-คางทูม-หัดเยอรมันเข็มแรก'],
+ ['1 ปี','',['je','pcv'],'ไข้สมองอักเสบเจอีเข็มแรก • PCV เข็มที่ 3 เป็นเข็มกระตุ้น'],
+ ['1 ปีครึ่ง','',['dtp','opv','mmr'],'คอตีบ-บาดทะยัก-ไอกรน และโปลิโอหยอด เป็นครั้งที่ 4 • หัด-คางทูม-หัดเยอรมันเป็นเข็มที่ 2'],
+ ['2 ปีครึ่ง','',['je'],'ไข้สมองอักเสบเจอีเข็มที่ 2'],
+ ['4 ปี','',['dtp','opv'],'คอตีบ-บาดทะยัก-ไอกรน และโปลิโอหยอด ครั้งที่ 5 ครั้งสุดท้ายก่อนเข้าโรงเรียน'],
+ ['ป.1','ที่โรงเรียน',[],'เจ้าหน้าที่จะตรวจประวัติวัคซีน และฉีดเฉพาะเด็กที่ได้รับไม่ครบ เช่น หัด-คางทูม-หัดเยอรมัน ตับอักเสบบี ไข้สมองอักเสบเจอี โปลิโอ คอตีบ-บาดทะยัก • บีซีจีให้เฉพาะเด็กที่ไม่มีหลักฐานว่าเคยได้และไม่มีแผลเป็นที่ไหล่'],
+ ['ป.5','เด็กหญิง',['hpv'],'ฉีดที่โรงเรียน • ถ้าเป็นวัคซีน HPV ชนิด 2 หรือ 4 สายพันธุ์ ฉีด 2 ครั้ง ห่างกันอย่างน้อย 6 เดือน ถ้าเป็นชนิด 9 สายพันธุ์ ฉีด 1 ครั้ง • เด็กหญิงที่ไม่ได้อยู่ในโรงเรียน ฉีดที่อายุ 11–12 ปี'],
+ ['ป.6','',['dt'],'ฉีดที่โรงเรียน'],
+ ['ไข้หวัดใหญ่','ช่วงรณรงค์',['flu'],'ไม่อยู่ในตารางนัดปกติ ให้ปีละ 1 ครั้งช่วงรณรงค์ ปี 2569 มีมติขยายให้เด็กอายุ 6 เดือนถึงต่ำกว่า 5 ปี สอบถามกำหนดการได้ที่ รพ.สต. ใกล้บ้าน']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const card=k=>{const v=V[k];return `<article class="card"><h3>${esc(v.n)}${v.isNew?'<span class="new">ใหม่</span>':''}</h3><p class="for">ป้องกัน ${esc(v.d)}</p><p class="k">อาการที่พบได้ หายเองได้</p><ul>${v.se.map(s=>`<li>${esc(s)}</li>`).join('')}</ul><div class="alert"><p class="k">ไปหาหมอ ถ้า</p><p>${esc(v.go)}</p></div></article>`};
+const title=a=>`${/^\d|แรก/.test(a[0])?'อายุ ':''}${a[0]}`;
+const car=$('car'),chips=$('ages');
+car.innerHTML=A.map((a,i)=>`<section class="slide" id="age-${i}" aria-label="${esc(title(a))}"><h3>${esc(title(a))}</h3><p class="sub">${a[2].length?`${a[1]?esc(a[1])+' • ':''}${a[2].length} วัคซีน`:'ฉีดเก็บตกเฉพาะเด็กที่ยังได้ไม่ครบ'}</p>${a[3]?a[3].split(' • ').map(n=>`<p class="extra">${esc(n)}</p>`).join(''):''}${a[2].map(card).join('')}</section>`).join('');
+chips.innerHTML=A.map((a,i)=>`<button type="button" role="tab" data-i="${i}" aria-selected="false" aria-controls="age-${i}">${esc(a[0])}</button>`).join('');
+$('dots').innerHTML=A.map(()=>'<i></i>').join('');
+let cur=-1;
+function mark(i){
+ if(i===cur)return;cur=i;
+ chips.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
+ $('dots').querySelectorAll('i').forEach((d,j)=>d.classList.toggle('on',j===i));
+ $('count').textContent=`${title(A[i])} (${i+1}/${A.length})`;
+ $('prev').disabled=i===0;$('next').disabled=i===A.length-1;
+ const c=chips.children[i];chips.scrollTo({left:chips.scrollLeft+c.getBoundingClientRect().left-chips.getBoundingClientRect().left-chips.clientWidth/2+c.offsetWidth/2,behavior:'smooth'});
+ try{localStorage.setItem('vxAge',i)}catch(e){}
+}
+function go(i,smooth=true){i=Math.max(0,Math.min(A.length-1,i));car.scrollTo({left:car.children[i].offsetLeft-car.offsetLeft,behavior:smooth?'smooth':'auto'});mark(i)}
+let tm;car.addEventListener('scroll',()=>{clearTimeout(tm);tm=setTimeout(()=>{const w=car.children[0].offsetWidth+16;mark(Math.round(car.scrollLeft/w))},80)});
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('prev').addEventListener('click',()=>go(cur-1));
+$('next').addEventListener('click',()=>go(cur+1));
+car.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(cur+1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1)}});
+let start=0;try{start=+localStorage.getItem('vxAge')||0}catch(e){}
+if(!(start>=0&&start<A.length))start=0;
+requestAnimationFrame(()=>go(start,false));
+window.vxGo=go;
+const OV=[
+ [0,[['HB1','ตับอักเสบบี'],['BCG','วัณโรค']]],
+ [1,[['HB2','ตับอักเสบบี (เฉพาะแม่เป็นพาหะ)']]],
+ [2,[['DTP-HB-Hib1','คอตีบ บาดทะยัก ไอกรน ตับอักเสบบี ฮิบ'],['IPV1','โปลิโอชนิดฉีด'],['Rota1','โรต้า'],['PCV1','นิวโมคอคคัส',1]]],
+ [3,[['DTP-HB-Hib2','คอตีบ บาดทะยัก ไอกรน ตับอักเสบบี ฮิบ'],['IPV2','โปลิโอชนิดฉีด'],['Rota2','โรต้า'],['PCV2','นิวโมคอคคัส',1]]],
+ [4,[['DTP-HB-Hib3','คอตีบ บาดทะยัก ไอกรน ตับอักเสบบี ฮิบ'],['OPV3','โปลิโอชนิดหยอด'],['Rota3','โรต้า (ไม่ต้องให้ถ้าใช้ Rotarix)']]],
+ [5,[['MMR1','หัด คางทูม หัดเยอรมัน']]],
+ [6,[['LAJE1','ไข้สมองอักเสบเจอี'],['PCV3','นิวโมคอคคัส เข็มกระตุ้น',1]]],
+ [7,[['DTP4','คอตีบ บาดทะยัก ไอกรน'],['OPV4','โปลิโอชนิดหยอด'],['MMR2','หัด คางทูม หัดเยอรมัน']]],
+ [8,[['LAJE2','ไข้สมองอักเสบเจอี']]],
+ [9,[['DTP5','คอตีบ บาดทะยัก ไอกรน'],['OPV5','โปลิโอชนิดหยอด']]],
+ [10,[['ตรวจประวัติ','ฉีดเฉพาะวัคซีนที่ได้รับไม่ครบ']]],
+ [11,[['HPV','มะเร็งปากมดลูก (เด็กหญิง)']]],
+ [12,[['dT','คอตีบ บาดทะยัก']]]
+];
+$('ovBody').innerHTML=OV.map(([i,vs])=>`<tr data-i="${i}"><th scope="row">${esc(A[i][0])}${A[i][1]?`<small>${esc(A[i][1])}</small>`:''}</th><td><div class="pills">${vs.map(v=>`<span class="pill${v[2]?' pn':''}"><b>${esc(v[0])}</b>${esc(v[1])}${v[2]?' <em>ใหม่</em>':''}</span>`).join('')}</div></td><td class="gocell"><button type="button" class="ovgo" data-i="${i}" aria-label="ดูรายละเอียด ${esc(title(A[i]))}">ดู ›</button></td></tr>`).join('');
+$('ovBody').addEventListener('click',e=>{const t=e.target.closest('tr');if(!t)return;$('schedule').scrollIntoView({behavior:'smooth'});go(+t.dataset.i)});
+window.vxAges=A.map(title);
+
+$('vx').innerHTML=Object.keys(V).map(k=>`<option value="${k}">${esc(V[k].n)}</option>`).join('');
+const D=[[0,'วันนี้'],[1,'1 วัน'],[2,'2 วัน'],[3,'3 วัน'],[5,'4–6 วัน'],[7,'7 วัน'],[10,'8–12 วัน'],[14,'2 สัปดาห์'],[30,'1 เดือนขึ้นไป']];
+let day=0;
+$('days').innerHTML=D.map(([d,l])=>`<button type="button" data-d="${d}" aria-pressed="${d===day}">${esc(l)}</button>`).join('');
+function check(){
+ const v=V[$('vx').value],t=v.t.find(r=>day>=r[0]&&day<=r[1])||v.t[v.t.length-1];
+ const bad=v.bad&&day>=v.bad[0]&&day<=v.bad[1];
+ const r=$('result');r.className='result'+(bad?' bad':'');
+ r.innerHTML=`<p class="big">${bad?'ช่วงนี้ต้องคอยสังเกต':'ช่วงนี้มักพบได้'}</p><p>${esc(t[2])}</p>${bad?`<p><b>ไปโรงพยาบาลทันที ถ้า</b> ${esc(v.go)}</p>`:''}<p class="note" style="margin:0">ทุกช่วงเวลา: หายใจลำบาก ชัก ซึมมาก หรือไข้สูงเกิน 39 องศา ให้ไปโรงพยาบาลหรือโทร 1669</p>`;
+}
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;$('days').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));check()});
+$('vx').addEventListener('change',check);
+check();
+
+$('url').textContent=SITE;
+$('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText(SITE);b.textContent='คัดลอกแล้ว'}catch(e){b.textContent='กดค้างที่ลิงก์ด้านล่างเพื่อคัดลอก'}setTimeout(()=>b.textContent='คัดลอกลิงก์',2500)});
+const s=document.createElement('script');
+s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+s.onload=()=>{const q=$('qr');q.innerHTML='';new QRCode(q,{text:SITE,width:440,height:440,colorDark:'#1d1a1b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})};
+s.onerror=()=>{$('qr').innerHTML='<span class="note">สร้าง QR ไม่ได้ ใช้ลิงก์ด้านล่างแทน</span>'};
+document.body.appendChild(s);
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const mb=$('megaBtn'),mega=$('mega'),sb=$('sideBtn'),side=$('side'),scrim=$('scrim');
+const setMega=o=>{mega.hidden=!o;mb.setAttribute('aria-expanded',o)};
+const mq=matchMedia('(max-width:899px)');
+const setSide=o=>{side.classList.toggle('open',o);sb.setAttribute('aria-expanded',o);scrim.hidden=!(o&&mq.matches);if(o)side.querySelector('a').focus()};
+mb.addEventListener('click',e=>{e.stopPropagation();setSide(false);setMega(mega.hidden)});
+sb.addEventListener('click',()=>{setMega(false);setSide(!side.classList.contains('open'))});
+$('sideClose').addEventListener('click',()=>setSide(false));
+scrim.addEventListener('click',()=>setSide(false));
+document.addEventListener('click',e=>{if(!mega.hidden&&!mega.contains(e.target))setMega(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){setMega(false);setSide(false)}});
+mega.addEventListener('click',e=>{if(e.target.closest('a'))setMega(false)});
+side.addEventListener('click',e=>{if(e.target.closest('a')&&mq.matches)setSide(false)});
+const ages=window.vxAges||[];
+$('megaAges').innerHTML=ages.map((t,i)=>`<button type="button" class="age" data-i="${i}">${t.replace(/[&<>"']/g,'')}</button>`).join('');
+$('megaAges').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setMega(false);document.getElementById('schedule').scrollIntoView({behavior:'smooth'});window.vxGo&&window.vxGo(+b.dataset.i)});
+/* scroll spy */
+const links=[...side.querySelectorAll('[data-spy]')];
+const spy=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting)links.forEach(a=>a.setAttribute('aria-current',a.dataset.spy===en.target.id))})},{rootMargin:'-40% 0px -55% 0px'});
+links.forEach(a=>{const s=document.getElementById(a.dataset.spy);if(s)spy.observe(s)});
+/* fade in */
+const items=document.querySelectorAll('.card,.slide .extra,section>h2,ol.care li,details,.result,.fade');
+items.forEach(el=>el.classList.add('fade'));
+if('IntersectionObserver' in window){
+ const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target)}}),{threshold:.12,rootMargin:'0px 0px -5% 0px'});
+ items.forEach(el=>io.observe(el));
+}else items.forEach(el=>el.classList.add('in'));
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- late / catch-up ---------- */
+const TH=c=>{const k=c.replace(/\d+$/,'');return {'DTP-HB-Hib':'คอตีบ บาดทะยัก ไอกรน ตับอักเสบบี ฮิบ','DTP':'คอตีบ บาดทะยัก ไอกรน','dT':'คอตีบ บาดทะยัก','IPV':'โปลิโอชนิดฉีด','OPV':'โปลิโอชนิดหยอด','MMR':'หัด คางทูม หัดเยอรมัน','BCG':'วัณโรค','LAJE':'ไข้สมองอักเสบเจอี','HB':'ตับอักเสบบี'}[k]||''};
+const BCG='BCG ให้เฉพาะเด็กที่ไม่มีหลักฐานว่าเคยได้ตอนแรกเกิดและไม่มีแผลเป็นที่ไหล่ และไม่ให้ในเด็กติดเชื้อเอชไอวีที่มีอาการของโรคเอดส์';
+const LATE={
+ y:[['เดือนที่ 0','วันแรกที่พาลูกไปพบเจ้าหน้าที่',['DTP-HB-Hib1','IPV1','MMR1','BCG'],'ให้โปลิโอชนิดฉีด (IPV) 2 ครั้งก่อนชนิดหยอดเสมอ เพื่อความปลอดภัย • '+BCG],
+    ['เดือนที่ 1','1 เดือนหลังครั้งแรก',['DTP-HB-Hib2','IPV2','LAJE1'],''],
+    ['เดือนที่ 2','2 เดือนหลังครั้งแรก',['MMR2'],'ถ้าลูกอายุยังไม่ถึงเกณฑ์รับ MMR เข็ม 2 ให้ฉีดตามเกณฑ์ปกติ (อายุ 1 ปีครึ่ง)'],
+    ['เดือนที่ 4','4 เดือนหลังครั้งแรก',['DTP-HB-Hib3','OPV3'],''],
+    ['เดือนที่ 12','1 ปีหลังครั้งแรก',['DTP4','OPV4','LAJE2'],''],
+    ['อายุ 4 ปีขึ้นไป','เฉพาะเด็กที่เข้าเกณฑ์',['DTP5','OPV5'],'ถ้าได้ DTP4 หรือ OPV4 ตอนอายุ 4 ปีขึ้นไปแล้ว ไม่ต้องฉีดครั้งที่ 5']],
+ o:[['เดือนที่ 0','วันแรกที่พบเจ้าหน้าที่',['dT1','IPV1','MMR1','BCG'],BCG],
+    ['เดือนที่ 1','1 เดือนหลังครั้งแรก',['HB1','IPV2','LAJE1'],''],
+    ['เดือนที่ 2','2 เดือนหลังครั้งแรก',['dT2','MMR2','HB2'],''],
+    ['เดือนที่ 7','7 เดือนหลังครั้งแรก',['HB3'],''],
+    ['เดือนที่ 12','1 ปีหลังครั้งแรก',['dT3','OPV3','LAJE2'],'']]
+};
+const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target)}}),{threshold:.12}):null;
+const fade=els=>els.forEach(el=>{el.classList.add('fade');io?io.observe(el):el.classList.add('in')});
+function late(k){
+ $('tabY').setAttribute('aria-selected',k==='y');$('tabO').setAttribute('aria-selected',k==='o');
+ const L=$('lateList');
+ L.innerHTML=LATE[k].map((r,i)=>`<li><span class="n">${i+1}</span><div class="box"><div class="when">ครั้งที่ ${i+1} • ${esc(r[0])}<small>${esc(r[1])}</small></div><div class="pills">${r[2].map(c=>`<span class="pill"><b>${esc(c)}</b>${esc(TH(c))}</span>`).join('')}</div>${r[3]?r[3].split(' • ').map(t=>`<p class="tip">${esc(t)}</p>`).join(''):''}</div></li>`).join('');
+ fade([...L.children]);
+}
+$('tabY').addEventListener('click',()=>late('y'));$('tabO').addEventListener('click',()=>late('o'));
+late('y');
+
+/* ---------- open Google Maps links in the app on phones ---------- */
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://www.google.com/maps"]');if(!a)return;
+ if(matchMedia('(pointer:coarse)').matches){e.preventDefault();location.href=a.href}});
+/* ---------- map ---------- */
+const DIST=['เมืองชัยภูมิ','บ้านเขว้า','คอนสวรรค์','เกษตรสมบูรณ์','หนองบัวแดง','จัตุรัส','บำเหน็จณรงค์','หนองบัวระเหว','เทพสถิต','ภูเขียว','บ้านแท่น','แก้งคร้อ','คอนสาร','ภักดีชุมพล','เนินสง่า','ซับใหญ่'];
+$('dgrid').innerHTML=DIST.map(d=>`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('โรงพยาบาล อำเภอ'+d+' จังหวัดชัยภูมิ')}" target="_blank" rel="noopener">อ.${esc(d)}</a>`).join('');
+const fr=$('mframe'),msg=$('mmsg'),car=$('fcar');
+let MI=null,all=[],list=[],flt='all',q='',map=null,markers=new Map(),cur=-1,me=null,loaded=false;
+const catOf=(n,t)=>{if(t['operator:type']==='private'||/คลินิก|clinic|เอกชน/i.test(n))return null;
+ if(/ส่งเสริมสุขภาพ|รพ\.?\s?สต|สถานีอนามัย|ศูนย์สุขภาพชุมชน|ศูนย์บริการสาธารณสุข|สุขศาลา/.test(n))return 'pcu';
+ if(/^(โรงพยาบาล|รพ\.)/.test(n)||/hospital/i.test(n))return 'hosp';return null};
+const QY='[out:json][timeout:40];area["ISO3166-2"="TH-36"]->.a;(nwr["amenity"~"^(hospital|clinic|doctors)$"](area.a);nwr["healthcare"~"^(hospital|centre|clinic)$"](area.a););out center tags;';
+const EP=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function fetchData(){
+ try{const c=JSON.parse(localStorage.getItem('cpmHealth')||'null');if(c&&Date.now()-c.t<6048e5&&c.d.length)return c.d}catch(e){}
+ for(const u of EP){try{
+  const ac=new AbortController();const to=setTimeout(()=>ac.abort(),30000);const r=await fetch(u+'?data='+encodeURIComponent(QY),{signal:ac.signal});clearTimeout(to);
+  if(!r.ok)continue;const j=await r.json();const seen=new Set();const d=[];
+  for(const e of j.elements||[]){const t=e.tags||{};const n=(t['name:th']||t.name||'').trim();if(!n)continue;
+   const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(typeof lat!=='number'||typeof lon!=='number')continue;
+   const c=catOf(n,t);if(!c||seen.has(n))continue;seen.add(n);
+   d.push({n,c,lat,lon,ph:t.phone||t['contact:phone']||'',ad:[t['addr:subdistrict'],t['addr:district'],t['addr:city']].filter(Boolean).join(' '),id:e.type+'/'+e.id});}
+  d.sort((a,b)=>(a.c===b.c?0:a.c==='hosp'?-1:1)||a.n.localeCompare(b.n,'th'));
+  try{localStorage.setItem('cpmHealth',JSON.stringify({t:Date.now(),d}))}catch(e){}
+  return d}catch(e){}}
+ throw new Error('load');
+}
+function loadLeaflet(){return new Promise(res=>{if(window.L)return res(true);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>res(!!window.L);s.onerror=()=>res(false);document.head.appendChild(s)})}
+function card(f,i){const dir=`https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lon}`;
+ return `<article class="fc" data-i="${i}"><span class="ty${f.c==='hosp'?' h':''}">${f.c==='hosp'?'โรงพยาบาล':'รพ.สต. / ศูนย์สุขภาพ'}</span><h4>${esc(f.n)}</h4>${f.ad?`<p class="ad">${esc(f.ad)}</p>`:''}<div class="acts"><a href="${dir}" target="_blank" rel="noopener">นำทาง</a>${f.ph?`<a href="tel:${esc(f.ph.replace(/[^\d+]/g,''))}">โทร ${esc(f.ph)}</a>`:''}<a href="https://www.openstreetmap.org/${esc(f.id)}" target="_blank" rel="noopener">ดูแหล่งข้อมูล</a></div></article>`}
+function render(){
+ const s=q.trim().toLowerCase();
+ list=all.filter(f=>(flt==='all'||f.c===flt)&&(!s||f.n.toLowerCase().includes(s)||f.ad.toLowerCase().includes(s)));
+ if(me)list=list.map(f=>({...f,dk:Math.hypot(f.lat-me[0],(f.lon-me[1])*Math.cos(me[0]*Math.PI/180))*111})).sort((a,b)=>a.dk-b.dk);
+ car.innerHTML=list.length?list.map(card).join(''):'<p class="ad" style="padding:10px">ไม่พบสถานที่ตามคำค้น ลองค้นหาตามอำเภอด้านล่าง</p>';
+ $('fcount').textContent=all.length?`พบ ${list.length} แห่ง${me?' • เรียงจากใกล้ที่สุด':''}`:'';
+ if(map){if(!MI)MI=L.icon({iconUrl:'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',iconRetinaUrl:'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',shadowUrl:'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',iconSize:[25,41],iconAnchor:[12,41],popupAnchor:[1,-34],shadowSize:[41,41]});
+  markers.forEach(m=>m.remove());markers.clear();
+  const b=[];list.forEach((f,i)=>{const m=L.marker([f.lat,f.lon],{icon:MI,title:f.n}).addTo(map);m.bindPopup(`<strong>${esc(f.n)}</strong>${f.ad?`<br>${esc(f.ad)}`:''}${f.ph?`<br>โทร. ${esc(f.ph)}`:''}<br><a href="https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lon}" target="_blank" rel="noopener">นำทาง</a>`);
+   m.on('click',()=>{act(i,true)});markers.set(i,m);b.push([f.lat,f.lon])});
+  if(b.length)map.fitBounds(b,{padding:[40,40],maxZoom:13});}
+ cur=-1;
+}
+function act(i,scroll){
+ if(i<0||i>=list.length)return;cur=i;
+ car.querySelectorAll('.fc').forEach((c,j)=>c.classList.toggle('on',j===i));
+ if(scroll){const c=car.children[i];c&&car.scrollTo({left:c.offsetLeft-car.offsetLeft-(car.clientWidth-c.offsetWidth)/2,behavior:'smooth'})}
+ if(map){markers.forEach((m,j)=>m.setZIndexOffset(j===i?1000:0));const mk=markers.get(i);
+  const f=list[i];map.flyTo([f.lat,f.lon],Math.max(map.getZoom(),13),{duration:1.1});mk&&map.once('moveend',()=>mk.openPopup())}
+}
+let st;car.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const mid=car.scrollLeft+car.clientWidth/2;let best=-1,bd=1e9;
+ [...car.children].forEach((c,j)=>{const d=Math.abs(c.offsetLeft-car.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=j}});if(best!==cur)act(best,false)},140)});
+car.addEventListener('click',e=>{if(e.target.closest('a'))return;const c=e.target.closest('.fc');if(c)act(+c.dataset.i,true)});
+$('fprev').addEventListener('click',()=>act(Math.max(0,cur-1),true));
+$('fnext').addEventListener('click',()=>act(Math.min(list.length-1,cur+1),true));
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{flt=b.dataset.f;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
+let qt;$('mq').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{q=e.target.value;render()},200)});
+function setFull(o){fr.classList.toggle('full',o);document.body.classList.toggle('mfull',o);$('fsBtn').setAttribute('aria-pressed',o);$('fsBtn').querySelector('span').textContent=o?'ปิดเต็มจอ':'เต็มจอ';setTimeout(()=>map&&map.invalidateSize(),460)}
+$('fsBtn').addEventListener('click',()=>setFull(!fr.classList.contains('full')));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fr.classList.contains('full'))setFull(false)});
+$('nearBtn').addEventListener('click',()=>{
+ if(!navigator.geolocation){msg.textContent='อุปกรณ์นี้ไม่รองรับการหาตำแหน่ง';return}
+ msg.textContent='กำลังหาตำแหน่งของคุณ…';
+ try{navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];msg.textContent='';render();
+  if(map){L.marker(me,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[16,16]}),title:'ตำแหน่งของคุณ'}).addTo(map)}
+  act(0,true)},()=>{msg.textContent='หาตำแหน่งไม่ได้ ลองอนุญาตการเข้าถึงตำแหน่ง หรือค้นหาตามอำเภอ'},{timeout:12000})}catch(e){msg.textContent='หาตำแหน่งไม่ได้ในหน้านี้'}
+});
+async function init(){
+ if(loaded)return;loaded=true;
+ const okL=await loadLeaflet();
+ if(okL){try{map=L.map('lmap',{zoomControl:false,scrollWheelZoom:true}).setView([15.806,102.031],9);L.control.zoom({position:'bottomright'}).addTo(map);
+  const E='https://server.arcgisonline.com/ArcGIS/rest/services/';
+  const sat=L.layerGroup([
+   L.tileLayer(E+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'ภาพดาวเทียม &copy; Esri, Maxar, Earthstar Geographics'}),
+   L.tileLayer(E+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,opacity:.9}),
+   L.tileLayer(E+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18})
+  ]);
+  const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+  let isSat=true,tileErr=0,warned=false;sat.addTo(map);
+  const onErr=()=>{tileErr++;if(tileErr>6&&!warned){warned=true;console.warn('ไม่สามารถโหลดภาพแผนที่');
+   if(isSat){isSat=false;map.removeLayer(sat);street.addTo(map);$('layBtn').querySelector('span').textContent='ดาวเทียม';$('layBtn').setAttribute('aria-pressed',true);msg.textContent='โหลดภาพดาวเทียมไม่ได้ เปลี่ยนเป็นแผนที่ถนนให้แล้ว'}
+   else msg.textContent='ไม่สามารถโหลดภาพแผนที่จาก OpenStreetMap ลองใหม่ภายหลัง'}};
+  sat.eachLayer(l=>l.on('tileerror',onErr));street.on('tileerror',onErr);
+  $('layBtn').addEventListener('click',()=>{isSat=!isSat;if(isSat){map.removeLayer(street);sat.addTo(map)}else{map.removeLayer(sat);street.addTo(map)}
+   $('layBtn').querySelector('span').textContent=isSat?'แผนที่ถนน':'ดาวเทียม';$('layBtn').setAttribute('aria-pressed',!isSat)});
+  map.attributionControl.addAttribution('ข้อมูลสถานที่ &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
+ }catch(e){map=null}}
+ if(!map){$('lmap').style.display='none';fr.classList.add('nomap')}
+ loadData();
+}
+async function loadData(){
+ try{all=await fetchData();msg.textContent=all.length?'':'ยังไม่พบข้อมูลในแผนที่ ลองค้นหาตามอำเภอด้านล่าง';render();if(list.length)setTimeout(()=>act(0,false),400)}
+ catch(e){msg.innerHTML='โหลดรายชื่อสถานที่ไม่ได้ในขณะนี้ <button type="button" class="retry" id="retry">ลองใหม่</button> หรือค้นหาตามอำเภอด้านล่าง';$('fcount').textContent='';$('retry').addEventListener('click',()=>{msg.textContent='กำลังโหลดรายชื่อสถานที่…';loadData()})}
+}
+/* hyperframe: fade in when entering, fade out when leaving */
+if('IntersectionObserver' in window){
+ new IntersectionObserver(es=>es.forEach(en=>{if(fr.classList.contains('full'))return;fr.classList.toggle('vis',en.isIntersecting);if(en.isIntersecting){init();setTimeout(()=>map&&map.invalidateSize(),700)}}),{threshold:.15}).observe(fr);
+}else{fr.classList.add('vis');init()}
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AGES=[['a0','ต่ำกว่า 1 ปี'],['a1','1 – 2 ปี'],['a2','2 – 4 ปี'],['a4','4 – 7 ปี'],['a7','7 ปีขึ้นไป']];
+const VX=[['bcg','บีซีจี (วัณโรค)','ตอนแรกเกิด'],['hb','ตับอักเสบบี','ตอนแรกเกิด'],['dtp','คอตีบ-บาดทะยัก-ไอกรน','2, 4, 6 เดือน • 1 ปีครึ่ง • 4 ปี'],['polio','โปลิโอ','2, 4, 6 เดือน • 1 ปีครึ่ง • 4 ปี'],['rota','โรต้า','2, 4, 6 เดือน'],['pcv','นิวโมคอคคัส (PCV)','2, 4 เดือน • 1 ปี'],['mmr','หัด-คางทูม-หัดเยอรมัน','9 เดือน • 1 ปีครึ่ง'],['je','ไข้สมองอักเสบเจอี','1 ปี • 2 ปีครึ่ง'],['flu','ไข้หวัดใหญ่','ปีละครั้ง ช่วงรณรงค์'],['hpv','HPV (มะเร็งปากมดลูก)','ชั้น ป.5 เด็กหญิง'],['dt','คอตีบ-บาดทะยัก (dT)','ชั้น ป.6']];
+const A7=a=>a==='a7';
+function rule(v,a){
+ switch(v){
+ case 'je':return ['ok','ฉีดได้เลย',['ไม่ต้องรอปีถัดไป และไม่ต้องเริ่มใหม่ ฉีดเข็มที่ขาดได้ทันทีในวันที่พาไป',A7(a)?'อายุ 7 ปีขึ้นไป: เข็มแรกฉีดที่เดือนที่ 1 และเข็ม 2 ที่เดือนที่ 12 ของตารางเร่งรัด':'ถ้ายังขาด 2 เข็ม เข็มที่ 2 จะนัดห่างจากเข็มแรกประมาณ 1 ปี ตามตารางเร่งรัด']];
+ case 'dtp':if(A7(a))return ['cond','ฉีดได้ แต่เปลี่ยนชนิดวัคซีน',['อายุ 7 ปีขึ้นไปจะใช้วัคซีนคอตีบ-บาดทะยัก (dT) แทน ฉีด 3 ครั้ง ที่เดือนที่ 0, 2 และ 12 ของตารางเร่งรัด']];
+  return ['ok','ฉีดได้เลย',['เข็มที่เคยได้แล้วนับต่อได้ ฉีดเข็มถัดไปได้ทันที',a==='a4'?'ถ้าได้เข็มที่ 4 ตอนอายุ 4 ปีขึ้นไปแล้ว ไม่ต้องฉีดเข็มที่ 5':'เจ้าหน้าที่จะนัดเข็มที่เหลือตามตารางเร่งรัดให้ครบภายใน 1 ปี']];
+ case 'polio':return ['ok','ฉีดได้เลย',['ถ้ายังไม่เคยได้ครบ จะให้โปลิโอชนิดฉีด (IPV) 2 ครั้งก่อนชนิดหยอดเสมอ เพื่อความปลอดภัย',a==='a4'?'ถ้าได้โปลิโอครั้งที่ 4 ตอนอายุ 4 ปีขึ้นไปแล้ว ไม่ต้องให้ครั้งที่ 5':'เข็มที่เคยได้แล้วนับต่อได้']];
+ case 'mmr':return ['ok','ฉีดได้เลย',['เข็มแรกฉีดได้ทันที',a==='a0'?'ปกติเข็มแรกให้ตอน 9 เดือน ถ้าลูกยังไม่ถึง 9 เดือน ให้รอตามนัดปกติ':'เข็ม 2 นัดห่างจากเข็มแรกประมาณ 2 เดือน แต่ถ้าลูกยังไม่ถึงอายุ 1 ปีครึ่ง ให้รอฉีดเข็ม 2 ตามเกณฑ์ปกติ']];
+ case 'hb':return ['ok','ฉีดได้เลย',[A7(a)?'อายุ 7 ปีขึ้นไป ฉีดตับอักเสบบี 3 ครั้ง ที่เดือนที่ 1, 2 และ 7 ของตารางเร่งรัด':'ต่ำกว่า 7 ปี ตับอักเสบบีอยู่ในเข็มรวม DTP-HB-Hib ฉีดต่อได้ทันที']];
+ case 'bcg':return ['cond','ฉีดได้ ถ้าเข้าเงื่อนไข',['ให้เฉพาะเด็กที่ไม่มีหลักฐานว่าเคยได้ตอนแรกเกิด และไม่มีแผลเป็นที่ไหล่ซ้าย','ไม่ให้ในเด็กติดเชื้อเอชไอวีที่มีอาการของโรคเอดส์','เจ้าหน้าที่จะดูแผลเป็นและสมุดสีชมพูก่อนตัดสินใจ']];
+ case 'rota':if(a==='a0')return ['cond','ยังหยอดได้ แต่ต้องรีบ',['ปกติครั้งแรกควรได้ก่อนอายุครบ 15 สัปดาห์ และครั้งสุดท้ายก่อน 32 สัปดาห์','ถ้าเลยมาแล้ว ยังพิจารณาให้ได้ในเด็กอายุไม่เกิน 2 ปี ตามคำแนะนำขององค์การอนามัยโลก รีบพาไปพร้อมสมุดสีชมพู']];
+  if(a==='a1')return ['cond','ยังพิจารณาให้ได้ ถ้ายังไม่ถึง 2 ปี',['วัคซีนโรต้าที่ล่าช้า พิจารณาให้ได้ในเด็กอายุไม่เกิน 2 ปี ตามคำแนะนำขององค์การอนามัยโลก','ควรพาไปก่อนลูกอายุครบ 2 ปี ถ้าเกินแล้วจะไม่หยอดเพิ่ม']];
+  return ['no','ไม่ต้องหยอดแล้ว',['ลูกอายุเกิน 2 ปีแล้ว วัคซีนโรต้าจะไม่หยอดเพิ่ม ไม่ต้องกังวล ข้ามไปฉีดวัคซีนตัวอื่นที่ยังขาดได้เลย']];
+ case 'pcv':return ['ask','สอบถามเจ้าหน้าที่',['PCV เป็นวัคซีนใหม่ ยังไม่อยู่ในตารางเร่งรัดปี 2569','สิทธิ์ฟรีเป็นของเด็กที่เกิดตั้งแต่ 1 ต.ค. 2568 ถ้าลูกพลาดนัด ให้ถามเจ้าหน้าที่ว่าควรฉีดเมื่อไรและกี่เข็ม']];
+ case 'flu':if(a==='a4'||a==='a7')return ['ask','สอบถามเจ้าหน้าที่',['วัคซีนไข้หวัดใหญ่ฟรีปี 2569 ให้เด็กอายุ 6 เดือนถึงต่ำกว่า 5 ปี ถ้าลูกอายุเกินแล้ว ให้ถามว่ายังมีสิทธิ์หรือไม่']];
+  return ['cond','ฉีดได้ในช่วงที่มีวัคซีน',['ไข้หวัดใหญ่ฉีดปีละครั้งช่วงรณรงค์ ถ้าพลาดไป ถามเจ้าหน้าที่ว่ายังมีวัคซีนเหลือหรือไม่ ถ้าไม่มีให้รอรอบปีถัดไป','ไม่ต้องฉีดย้อนหลังให้ครบทุกปีที่พลาด']];
+ case 'hpv':if(!A7(a))return ['no','ยังไม่ถึงเกณฑ์',['HPV ฉีดตอนเรียนชั้น ป.5 (เด็กหญิง) ยังไม่ต้องทำอะไรตอนนี้']];
+  return ['cond','ฉีดได้ ตามเกณฑ์อายุ',['เด็กหญิงที่ไม่ได้ฉีดที่โรงเรียน ฉีดได้ที่อายุ 11–12 ปี','ถ้าอายุเกินกว่านั้น สอบถามเจ้าหน้าที่ว่ายังมีสิทธิ์หรือไม่']];
+ case 'dt':if(!A7(a))return ['no','ยังไม่ถึงเกณฑ์',['dT ฉีดตอนเรียนชั้น ป.6 ยังไม่ต้องทำอะไรตอนนี้']];
+  return ['ok','ฉีดได้เลย',['ฉีดได้ทันทีที่พาไปพบเจ้าหน้าที่ ถ้าเคยได้วัคซีนคอตีบ-บาดทะยักไม่ครบ เจ้าหน้าที่จะนัดตามตารางเร่งรัด']];
+ }
+}
+let age=null,vx=null;
+const btn=(k,t,s,on)=>`<button type="button" data-k="${k}" aria-pressed="${on}">${esc(t)}${s?`<small>${esc(s)}</small>`:''}</button>`;
+function draw(){
+ $('ckAge').innerHTML=AGES.map(([k,t])=>btn(k,t,'',k===age)).join('');
+ $('ckVx').innerHTML=VX.map(([k,t,s])=>btn(k,t,s,k===vx)).join('');
+ const o=$('ckOut');
+ if(!age||!vx){o.innerHTML=`<p class="note" style="margin:0">${!age?'เลือกอายุลูกตอนนี้ก่อน':'เลือกวัคซีนที่ลูกพลาด'} แล้วคำตอบจะขึ้นตรงนี้</p>`;return}
+ const [c,t,ps]=rule(vx,age);
+ o.innerHTML=`<div class="vd ${c}"><span class="tag">${esc(t)}</span>${ps.map(x=>`<p>${esc(x)}</p>`).join('')}<p><b>สิ่งที่ต้องเตรียม:</b> สมุดสีชมพู และพาลูกไป รพ.สต. หรือโรงพยาบาลใกล้บ้าน <a href="#map">ดูที่ฉีดวัคซีน</a></p></div>`;
+}
+$('ckAge').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;age=b.dataset.k;draw()});
+$('ckVx').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;vx=b.dataset.k;draw();if(age)$('ckOut').scrollIntoView({behavior:'smooth',block:'nearest'})});
+draw();
+}
+</script>
+</body>
+</html>
